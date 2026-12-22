@@ -1,0 +1,27 @@
+{
+  "_id": "O80421",
+  "customerId": "C2081",
+  "restaurantId": "R104",
+  "courierId": "D407",
+  "placedAt": {
+    "$date": "2026-09-18T07:14:00Z"
+  },
+  "status": "ready",
+  "address": "12 Turan Ave, Astana",
+  "lines": [
+    {
+      "sku": "M12",
+      "name": "Beef lagman",
+      "qty": 2,
+      "price": 2300
+    },
+    {
+      "sku": "M18",
+      "name": "Black tea",
+      "qty": 1,
+      "price": 450
+    }
+  ],
+  "fee": 600,
+  "total": 5650
+}

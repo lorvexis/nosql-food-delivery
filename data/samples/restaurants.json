@@ -1,0 +1,20 @@
+{
+  "_id": "R104",
+  "name": "Saryarka Kitchen",
+  "district": "Esil",
+  "open": true,
+  "menu": [
+    {
+      "sku": "M12",
+      "name": "Beef lagman",
+      "price": 2450,
+      "available": true
+    },
+    {
+      "sku": "M18",
+      "name": "Black tea",
+      "price": 450,
+      "available": true
+    }
+  ]
+}
