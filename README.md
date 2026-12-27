@@ -1,36 +1,121 @@
-# Astana food delivery
+# Вилка — доставка еды в Астане
 
-Islam Kulanbayev · BDA-2503 · Advanced Databases (NoSQL) · Assignment 3
+Учебное приложение для курса Advanced Databases (NoSQL). Islam Kulanbayev, BDA-2503. Тема 2.
 
-The design stores menus in restaurants and bills in orders. A kitchen can change prices without rewriting past receipts. All sample data is fictional.
+В каталоге шесть вымышленных ресторанов и 24 блюда. Можно найти блюдо по названию, выбрать добавки, собрать заказ, применить промокод и провести его от кухни до доставки. Все суммы указаны в тенге. Приложение работает локально и использует один общий демо-профиль.
 
-## Run the three workload queries
+![Каталог ресторанов](docs/screenshots/home.png)
 
-Start MongoDB locally. From the directory containing this README, run the following command.
+<p>
+  <img src="docs/screenshots/mobile.png" alt="Каталог на телефоне" width="30%">
+  <img src="docs/screenshots/basket.png" alt="Корзина с промокодом" width="30%">
+  <img src="docs/screenshots/tracker.png" alt="Доставка в процессе" width="30%">
+</p>
 
-```
-mongosh --quiet --file verify.js
-```
+## Запуск
 
-Each run creates a fresh local database with a unique suffix and prints its name. It loads data/samples/ using Extended JSON so placedAt becomes a BSON date. It validates references and totals, reads the live receipt and menu, attempts the same pickup twice and restores the ready state. Expect a 5,650 KZT receipt, 2,450 KZT current lagman price, one successful update and zero matches on replay. The database remains available for inspection. Secondary indexes are planning proposals for the Endterm.
+Установите Node.js 22.12+ с npm и запустите локальный MongoDB Community Server. Проверено на Node.js 24 и MongoDB 9.0.8. Все команды выполняются из корня проекта.
 
-## Diagrams
-
-The conceptual diagram reads left to right and top to bottom. Each pair gives the allowed count at each end.
-
-![Conceptual entities](docs/a3/ERD.png)
-
-In the collection diagram, links run from orders to their targets. N includes zero. The SKU link is scoped by restaurantId. Brackets show bounded arrays.
-
-![MongoDB collections](docs/a3/CRD.png)
-
-
-## Reproduce the tracker experiment
-
-Use the database name printed above in place of DATABASE in this command.
-
-```
-mongosh --quiet mongodb://localhost:27017/DATABASE --file tracker.js
+```sh
+git clone https://github.com/lorvexis/nosql-food-delivery.git
+cd nosql-food-delivery
+npm install
 ```
 
-This read-only experiment compares 12 full receipts with one receipt and 11 status reads. Expected projected BSON totals for the ready sample are 2,556 and 642 bytes, respectively. The 74.9% reduction concerns payload size only.
+Скопируйте конфигурацию. В PowerShell выполните `Copy-Item .env.example .env`, в macOS или Linux — `cp .env.example .env`.
+
+```dotenv
+MONGO_URI=mongodb://127.0.0.1:27017/vilka_food_demo
+PORT=4100
+```
+
+Используйте отдельную базу для демо. Команда `npm run seed` запускает `node server/seed.js`. Повторный запуск заменяет меню шести демо-ресторанов по их идентификаторам и сохраняет заказы.
+
+### Показ проекта на одном порту
+
+```sh
+npm run seed
+npm run build
+npm start
+```
+
+Откройте [127.0.0.1:4100](http://127.0.0.1:4100). Express раздаёт собранный клиент и API. Для остановки нажмите Ctrl+C. При следующем запуске достаточно `npm start`.
+
+### Режим разработки
+
+После заполнения базы запустите `npm run server` в одном терминале и `npm run client` в другом. Если сервер уже запущен через `npm start`, достаточно второй команды. Откройте адрес из вывода Vite, обычно [localhost:5173](http://localhost:5173). Vite перенаправляет запросы /api на PORT из .env.
+
+### Проверка
+
+`npm test` запускает интеграционный тест API после заполнения базы. Тест создаёт заказ с уникальным ключом, проверяет цены, неверные запросы, повторное оформление и переходы между статусами, затем удаляет только свой заказ.
+
+## Сценарий демонстрации
+
+1. Укажите тестовый адрес в Астане. Найдите «чизбургер» и откройте Smash Brothers.
+2. Выберите две порции двойного чизбургера с халапеньо. В корзине примените **PROMO10**. Скидка 10% округляется до целого тенге и применяется только к блюдам. В этом примере итог равен 6 480 − 648 + 390 за доставку + 99 за сервис = **6 321 ₸**.
+3. Выберите «Картой» и нажмите «Подставить тестовый номер». Принимается только 4242 4242 4242 4242. Номер проверяется в браузере и не передаётся серверу. Укажите комментарий и при желании отметьте «Оставить у двери». При оплате наличными заказ вручается лично.
+4. Нажмите «Оплатить». Кнопка «Следующий статус» переводит заказ по цепочке «Принят» → «Готовится» → «Курьер забрал» → «Доставлен». Обновите страницу и проверьте сохранение статуса.
+5. Откройте «Мои заказы» и повторите заказ. Старая квитанция сохраняет цены покупки. В новую корзину попадают текущие цены без старого промокода.
+
+Настоящих списаний и вызова курьера нет. Используйте вымышленные данные. История доступна всем посетителям этого локального экземпляра. Перед размещением в интернете потребуются авторизация и разделение доступа.
+
+## Архитектура
+
+```text
+client/
+  public/food/        локальные изображения WebP
+  src/
+    main.jsx          маршруты, адрес, избранное, корзина
+    Catalog.jsx       поиск, фильтры, меню
+    Checkout.jsx      добавки, оплата, подтверждение
+    Orders.jsx        история и статусы
+    lib.js            запросы и хранение состояния
+    style.css         адаптивные стили
+server/
+  models/             Restaurant, MenuItem, Order
+  app.js              маршруты и проверка запросов
+  config.js           конфигурация и MongoDB
+  index.js            запуск Express
+  seed.js             тестовые данные
+  orders.test.js      интеграционный тест
+pricing.js            общая формула суммы на клиенте и сервере
+docs/a3/              исходные диаграммы Assignment 3
+data/samples/         примеры для Assignment 3
+```
+
+React, Vite, Tailwind CSS и Lucide отвечают за интерфейс. Шрифт Manrope и изображения поставляются с приложением. Адрес, избранное и корзина хранятся в localStorage. Для шести ресторанов клиент загружает каталог один раз и фильтрует его локально. API также поддерживает параметры поиска.
+
+Express и Mongoose работают с коллекциями **restaurants** и **orders**. Меню встроено в ресторан. Состав, цены и адрес фиксируются в момент покупки. Сервер проверяет позиции по меню, пересчитывает итог и отклоняет устаревшую сумму. Уникальный индекс по customerId и requestId защищает от повторного создания заказа. Обновление статуса проверяет предыдущее значение в фильтре MongoDB.
+
+| Метод | Путь | Действие |
+| --- | --- | --- |
+| GET | /api/restaurants?q=ролл&category=Суши | Каталог, оба параметра необязательны |
+| GET | /api/restaurants/:id | Меню и варианты добавок |
+| POST | /api/orders | Новый заказ или прежний чек по requestId |
+| GET | /api/orders | История от новых к старым |
+| GET | /api/orders/:id | Один заказ |
+| PATCH | /api/orders/:id/status | Передать текущий status, сервер выберет следующий |
+
+Пример тела POST /api/orders для исходного меню
+
+```json
+{
+  "requestId": "demo-order-0001",
+  "restaurantId": "smash",
+  "lines": [{"sku": "smash-0", "qty": 2, "option": 1}],
+  "address": "ул. Сауран, 12",
+  "comment": "Домофон 12",
+  "leaveAtDoor": true,
+  "payment": "card",
+  "promo": "PROMO10",
+  "total": 6321
+}
+```
+
+Для другой покупки используйте новый requestId. Значения payment — card или cash. Индекс option начинается с нуля.
+
+## Материалы Assignment 3
+
+[Исходная модель и воспроизведение эксперимента](docs/a3/README.md) используют отдельную учебную базу. В этой версии приложения профиль фиксирован, назначение курьера имитируется, а вместо отдельных коллекций пользователей и курьеров реализованы каталог и заказы. Для запуска приложения нужны только команды выше.
+
+Код и материалы подготовлены с помощью OpenAI Codex. Иллюстрации блюд созданы с помощью ImageGen.
