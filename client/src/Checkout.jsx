@@ -304,7 +304,7 @@ export function Cart({
           <label className="field">
             <span className="flex items-center gap-1">
               <MapPin size={17} />
-              Адрес в Астане
+              Тестовый адрес в Астане
             </span>
             <input
               required
@@ -346,7 +346,7 @@ export function Cart({
           {payment === 'card' ? (
             <>
               <label className="field">
-                Тестовая карта · без списания
+                Только тестовая карта · без списания
                 <input
                   inputMode="numeric"
                   autoComplete="off"

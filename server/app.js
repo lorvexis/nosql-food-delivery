@@ -3,15 +3,11 @@ import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import Restaurant from './models/Restaurant.js'
 import Order, { states } from './models/Order.js'
-import { calculate } from '../pricing.js'
+import { reject, text, receiptFor } from '../checkout.js'
 
 const app = express()
 const customerId = 'demo'
 const validId = (id) => /^[a-f0-9]{24}$/.test(id)
-const text = (value) => (typeof value === 'string' ? value.trim() : '')
-const reject = (message, status = 400) => {
-  throw Object.assign(new Error(message), { status })
-}
 app.disable('x-powered-by')
 app.use(express.json({ limit: '32kb' }))
 
@@ -50,64 +46,10 @@ app.post('/api/orders', async (req, res) => {
   if (!/^[a-zA-Z0-9-]{10,80}$/.test(requestId)) reject('Неверный номер запроса')
   const previous = await Order.findOne({ customerId, requestId })
   if (previous) return res.json(previous)
-  const address = text(b.address),
-    comment = text(b.comment),
-    promo = text(b.promo).toUpperCase()
-  if (address.length < 5 || address.length > 160 || comment.length > 300)
-    reject('Проверьте адрес и комментарий')
-  if (!['cash', 'card'].includes(b.payment)) reject('Выберите способ оплаты')
-  if (b.leaveAtDoor && b.payment === 'cash')
-    reject('Для доставки до двери выберите оплату картой')
-  if (promo && promo !== 'PROMO10') reject('Промокод не найден')
-  if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 20)
-    reject('Выберите от 1 до 20 позиций')
   const r = await Restaurant.findById(text(b.restaurantId)).lean()
-  if (!r) reject('Ресторан не найден', 404)
-  const seen = new Set()
-  const lines = b.lines.map((l) => {
-    const item = r.menu.find((i) => i.sku === l?.sku && i.available)
-    if (!item) reject('Блюдо недоступно', 409)
-    const { qty, option } = l
-    const key = item.sku + ':' + option
-    if (
-      !Number.isInteger(qty) ||
-      qty < 1 ||
-      qty > 10 ||
-      !Number.isInteger(option) ||
-      !item.options[option] ||
-      seen.has(key)
-    )
-      reject('Проверьте количество и добавки')
-    seen.add(key)
-    const choice = item.options[option]
-    return {
-      sku: item.sku,
-      name: item.name,
-      photo: item.photo,
-      option,
-      optionName: choice.name,
-      qty,
-      price: item.price + choice.extra,
-    }
-  })
-  const totals = calculate(lines, r.fee, promo)
-  if (b.total !== totals.total)
-    reject('Цена изменилась. Обновите меню и соберите корзину заново.', 409)
+  const receipt = receiptFor(b, r, requestId)
   try {
-    const order = await Order.create({
-      customerId,
-      requestId,
-      restaurantId: r._id,
-      restaurantName: r.name,
-      eta: r.eta,
-      address,
-      comment,
-      promo,
-      leaveAtDoor: b.leaveAtDoor === true,
-      payment: b.payment,
-      lines,
-      ...totals,
-    })
+    const order = await Order.create({ customerId, ...receipt })
     res.status(201).json(order)
   } catch (error) {
     if (error.code !== 11000) throw error
@@ -136,14 +78,12 @@ if (existsSync(dist + 'index.html')) {
 }
 app.use((error, req, res, next) => {
   if (!error.status) console.error(error.message)
-  res
-    .status(error.status || 500)
-    .json({
-      error: error.type
-        ? 'Ошибка запроса'
-        : error.status
-          ? error.message
-          : 'Ошибка сервера',
-    })
+  res.status(error.status || 500).json({
+    error: error.type
+      ? 'Ошибка запроса'
+      : error.status
+        ? error.message
+        : 'Ошибка сервера',
+  })
 })
 export default app

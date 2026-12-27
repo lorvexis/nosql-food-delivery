@@ -16,10 +16,18 @@ export const navigate = (path) => {
 }
 export const matches = (value, q) =>
   value.toLowerCase().includes(q.trim().toLowerCase())
+// An anonymous capability per browser isolates history on the public demo.
+let session = localStorage.getItem('vilka.session')
+if (!session) {
+  session = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('')
+  localStorage.setItem('vilka.session', session)
+}
 export async function api(route, method = 'GET', body) {
   const response = await fetch('/api/' + route, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'X-Vilka-Session': session, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
   const result = await response.json()

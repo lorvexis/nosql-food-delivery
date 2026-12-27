@@ -12,7 +12,9 @@
     "client": "vite client",
     "build": "vite build client",
     "start": "node server/index.js",
-    "test": "node --test server/*.test.js"
+    "test": "node --test server/*.test.js",
+    "build:cloud": "npm run build && node cloud/build.js",
+    "db:generate": "drizzle-kit generate --dialect=sqlite --schema=./cloud/schema.js --out=./drizzle"
   },
   "dependencies": {
     "express": "^5.1.0",
@@ -27,6 +29,9 @@
     "vite": "^7.2.2",
     "@vitejs/plugin-react": "^5.0.4",
     "@tailwindcss/vite": "^4.1.17",
-    "tailwindcss": "^4.1.17"
+    "tailwindcss": "^4.1.17",
+    "esbuild": "^0.25.10",
+    "drizzle-kit": "^0.31.5",
+    "drizzle-orm": "^0.44.5"
   }
 }
