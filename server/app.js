@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import mongoose from 'mongoose'
 import express from 'express'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
@@ -6,10 +8,29 @@ import Order, { states } from './models/Order.js'
 import { reject, text, receiptFor } from '../checkout.js'
 
 const app = express()
-const customerId = 'demo'
+
 const validId = (id) => /^[a-f0-9]{24}$/.test(id)
 app.disable('x-powered-by')
 app.use(express.json({ limit: '32kb' }))
+
+app.get('/api/health', async (_req, res) => {
+  res.set('Cache-Control', 'no-store')
+  try {
+    if (mongoose.connection.readyState !== 1) throw new Error()
+    await mongoose.connection.db.command({ ping: 1 }, { timeoutMS: 3000 })
+    res.json({ ok: true, database: 'MongoDB' })
+  } catch {
+    res.status(503).json({ ok: false })
+  }
+})
+
+app.use('/api/orders', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store')
+  const token = req.get('X-Vilka-Session') || ''
+  if (!/^[a-f0-9]{48}$/.test(token)) reject('Отсутствует ключ сессии', 401)
+  req.customerId = createHash('sha256').update(token).digest('hex')
+  next()
+})
 
 app.get('/api/restaurants', async (req, res) => {
   const q = text(req.query.q).toLowerCase()
@@ -32,15 +53,18 @@ app.get('/api/restaurants/:id', async (req, res) => {
   res.json(restaurant)
 })
 app.get('/api/orders', async (req, res) => {
-  res.json(await Order.find({ customerId }).sort({ placedAt: -1 }).lean())
+  const { customerId } = req
+  res.json(await Order.find({ customerId }).sort({ placedAt: -1 }).limit(100))
 })
 app.get('/api/orders/:id', async (req, res) => {
+  const { customerId } = req
   if (!validId(req.params.id)) reject('Заказ не найден', 404)
   const order = await Order.findOne({ _id: req.params.id, customerId })
   if (!order) reject('Заказ не найден', 404)
   res.json(order)
 })
 app.post('/api/orders', async (req, res) => {
+  const { customerId } = req
   const b = req.body || {}
   const requestId = text(b.requestId)
   if (!/^[a-zA-Z0-9-]{10,80}$/.test(requestId)) reject('Неверный номер запроса')
@@ -57,6 +81,7 @@ app.post('/api/orders', async (req, res) => {
   }
 })
 app.patch('/api/orders/:id/status', async (req, res) => {
+  const { customerId } = req
   const current = states.indexOf(req.body?.status)
   if (current < 0 || !states[current + 1] || !validId(req.params.id))
     reject('Недопустимый переход', 409)
@@ -77,7 +102,7 @@ if (existsSync(dist + 'index.html')) {
   app.get('/{*path}', (_req, res) => res.sendFile(dist + 'index.html'))
 }
 app.use((error, req, res, next) => {
-  if (!error.status) console.error(error.message)
+  if (!error.status) console.error(error.name)
   res.status(error.status || 500).json({
     error: error.type
       ? 'Ошибка запроса'

@@ -37,7 +37,14 @@ const order = new Schema(
     status: { type: String, enum: states, default: states[0] },
     placedAt: { type: Date, default: Date.now },
   },
-  { versionKey: false },
+  {
+    versionKey: false,
+    toJSON: {
+      transform(_doc, result) {
+        delete result.customerId
+      },
+    },
+  },
 )
 order.index({ customerId: 1, requestId: 1 }, { unique: true })
 order.index({ customerId: 1, placedAt: -1 })

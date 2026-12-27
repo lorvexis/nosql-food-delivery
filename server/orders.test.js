@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import mongoose from 'mongoose'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import app from './app.js'
 import { connect } from './config.js'
 import Order from './models/Order.js'
@@ -9,9 +9,12 @@ import Order from './models/Order.js'
 test('Seeded catalog, checkout validation, retries, receipts and status changes', async (t) => {
   await connect()
   const requestId = randomUUID()
+  const token = randomBytes(24).toString('hex')
+  const other = randomBytes(24).toString('hex')
+  const customerId = createHash('sha256').update(token).digest('hex')
   const server = app.listen(0, '127.0.0.1')
   t.after(async () => {
-    await Order.deleteMany({ customerId: 'demo', requestId })
+    await Order.deleteMany({ customerId, requestId })
     server.close()
     await mongoose.disconnect()
   })
@@ -21,12 +24,16 @@ test('Seeded catalog, checkout validation, retries, receipts and status changes'
     expected = 200,
     body,
     method = body ? 'POST' : 'GET',
+    session = token,
   ) => {
     const res = await fetch(
       'http://127.0.0.1:' + server.address().port + '/api/' + path,
       {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'X-Vilka-Session': session,
+          'Content-Type': 'application/json',
+        },
         body: JSON.stringify(body),
       },
     )
@@ -34,6 +41,8 @@ test('Seeded catalog, checkout validation, retries, receipts and status changes'
     assert.equal(res.status, expected, JSON.stringify(json).slice(0, 120))
     return json
   }
+  assert.equal((await api('health')).ok, true)
+  await api('orders', 401, undefined, 'GET', '')
   const all = await api('restaurants')
   assert.equal(all.length, 6)
   assert.equal(all.flatMap((r) => r.menu).length, 24)
@@ -62,6 +71,10 @@ test('Seeded catalog, checkout validation, retries, receipts and status changes'
     1,
   )
   const path = 'orders/' + order._id
+  assert.equal(order.customerId, undefined)
+  assert.deepEqual(await api('orders', 200, undefined, 'GET', other), [])
+  await api(path, 404, undefined, 'GET', other)
+  await api(path + '/status', 409, { status: 'Принят' }, 'PATCH', other)
   const update = (status, code = 200) =>
     api(path + '/status', code, { status }, 'PATCH')
   assert.equal((await update('Принят')).status, 'Готовится')

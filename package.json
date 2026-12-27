@@ -12,26 +12,21 @@
     "client": "vite client",
     "build": "vite build client",
     "start": "node server/index.js",
-    "test": "node --test server/*.test.js",
-    "build:cloud": "npm run build && node cloud/build.js",
-    "db:generate": "drizzle-kit generate --dialect=sqlite --schema=./cloud/schema.js --out=./drizzle"
+    "test": "node --test server/*.test.js"
   },
   "dependencies": {
-    "express": "^5.1.0",
-    "mongoose": "^8.19.1",
+    "@fontsource-variable/manrope": "^5.2.7",
     "dotenv": "^17.2.3",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
+    "express": "^5.1.0",
     "lucide-react": "^0.548.0",
-    "@fontsource-variable/manrope": "^5.2.7"
+    "mongoose": "^8.19.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "vite": "^7.2.2",
-    "@vitejs/plugin-react": "^5.0.4",
     "@tailwindcss/vite": "^4.1.17",
+    "@vitejs/plugin-react": "^5.0.4",
     "tailwindcss": "^4.1.17",
-    "esbuild": "^0.25.10",
-    "drizzle-kit": "^0.31.5",
-    "drizzle-orm": "^0.44.5"
+    "vite": "^7.2.2"
   }
 }
